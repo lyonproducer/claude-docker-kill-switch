@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+# Projects created or mounted by the agents are local only.
+workspace/
+*.conf
+ai-vpn-chrome*/
+.DS_Store
+.atl/
+odd/tasks/

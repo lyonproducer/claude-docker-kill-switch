@@ -1,0 +1,60 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: ai-vpn
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    ports:
+      - "127.0.0.1:${OPENCODE_PORT:-4096}:4096"
+      - "127.0.0.1:${HTTP_PROXY_PORT:-8888}:8888"
+    environment:
+      VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER:-windscribe}
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?Set WIREGUARD_PRIVATE_KEY in .env}
+      WIREGUARD_ADDRESSES: ${WIREGUARD_ADDRESSES:?Set WIREGUARD_ADDRESSES in .env}
+      WIREGUARD_PRESHARED_KEY: ${WIREGUARD_PRESHARED_KEY:?Set WIREGUARD_PRESHARED_KEY in .env}
+      WIREGUARD_ENDPOINT_IP: ${WIREGUARD_ENDPOINT_IP:-}
+      WIREGUARD_ENDPOINT_PORT: ${WIREGUARD_ENDPOINT_PORT:-443}
+      WIREGUARD_MTU: ${WIREGUARD_MTU:-1280}
+      WIREGUARD_PUBLIC_KEY: ${WIREGUARD_PUBLIC_KEY:-}
+      SERVER_REGIONS: ${VPN_REGION:-}
+      SERVER_CITIES: ${VPN_CITY-Atlanta}
+      TZ: ${CONTAINER_TZ:-America/New_York}
+      FIREWALL: "on"
+      FIREWALL_INPUT_PORTS: "4096,8888"
+      DNS_UPSTREAM_RESOLVER_TYPE: dot
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      HTTP_CONTROL_SERVER_ADDRESS: "127.0.0.1:8000"
+    restart: unless-stopped
+
+  ai-workspace:
+    build: .
+    container_name: ai-workspace
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    init: true
+    environment:
+      HOME: /home/dev
+      TZ: ${CONTAINER_TZ:-America/New_York}
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      LANGUAGE: en_US:en
+      OPENCODE_PASSWORD: ${OPENCODE_SERVER_PASSWORD:?Set OPENCODE_SERVER_PASSWORD in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - "${PROJECTS_DIR:-./workspace}:/workspace"
+      - ai-agent-home:/home/dev
+    working_dir: /workspace
+    tty: true
+    stdin_open: true
+    restart: unless-stopped
+
+volumes:
+  ai-agent-home:
